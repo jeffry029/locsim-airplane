@@ -1,11 +1,67 @@
 import Foundation
 import LocSimCore
+#if !LOCSIM_FREE_SIGN
 @preconcurrency import NetworkExtension
+#endif
 
 /// Starts and stops LocSim's own tunnel extension. It only runs while a connection needs it.
 /// A loopback VPN of another app that is already connected is used instead and left as it is.
 @MainActor
 final class LoopbackTunnel {
+    #if LOCSIM_FREE_SIGN
+    private var wanted = false
+    /// Kept for interface compatibility with SimulationSession; unused without built-in VPN.
+    var allowTakeover = false
+    var allowCreate = false
+    var onDrop: ((_ removed: Bool) -> Void)?
+    /// Lines for LocSim's log; never addresses.
+    var log: ((String) -> Void)?
+
+    /// Counts starts, so a stop requested before one of them can step aside.
+    private(set) var startCount = 0
+    /// Always true once started in free-signing mode, because an external loopback VPN is used.
+    private(set) var usingOtherVPN = false
+
+    func start() async throws {
+        wanted = true
+        startCount += 1
+        defer {
+            allowTakeover = false
+            allowCreate = false
+        }
+        if await otherVPNCarriesPeer() {
+            if !usingOtherVPN { log?("using the loopback VPN of another app") }
+            usingOtherVPN = true
+            return
+        }
+        usingOtherVPN = false
+        throw DeviceError(.localTunnel, "External loopback VPN (e.g. StosVPN) is not connected")
+    }
+
+    func stopLeftover(since token: Int) async {
+        guard startCount == token else { return }
+        await stop()
+    }
+
+    func stop() async {
+        wanted = false
+        usingOtherVPN = false
+    }
+
+    func beat(force: Bool = false) {}
+
+    func startsWithoutPrompt() async -> Bool {
+        await otherVPNCarriesPeer()
+    }
+
+    private func otherVPNCarriesPeer() async -> Bool {
+        let route = LoopbackRoute.resolve(
+            localAddress: RouteProbe.localAddress(toward: TunnelAddress.peer),
+            interfaces: RouteProbe.interfaceAddresses(),
+            ownRunning: false)
+        return route == .otherVPN
+    }
+    #else
     private static var providerID: String { (Bundle.main.bundleIdentifier ?? "") + ".tunnel" }
     // A Stop that loads the configuration must not end a tunnel started in the meantime.
     private var wanted = false
@@ -265,4 +321,5 @@ final class LoopbackTunnel {
         }
         return true
     }
+    #endif
 }

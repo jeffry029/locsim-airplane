@@ -1,6 +1,8 @@
 import CoreLocation
 import Foundation
+#if !LOCSIM_FREE_SIGN
 import WidgetKit
+#endif
 
 /// Keeps the Home Screen widget in step with the app. Writes only when something the widget
 /// shows has changed, so resends in the background cause no widget reloads.
@@ -61,15 +63,19 @@ enum WidgetSync {
     /// Asks the widget to read the snapshot again, also when nothing changed: a reload asked for
     /// in the background may never have happened. Free while LocSim is in the foreground.
     static func reload() {
+        #if !LOCSIM_FREE_SIGN
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
+        #endif
     }
 
     private static func publish() {
+        #if !LOCSIM_FREE_SIGN
         shown.save()
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
         if #available(iOS 26.0, *) {
             ControlCenter.shared.reloadControls(ofKind: WidgetSnapshot.toggleKind)
         }
+        #endif
         // The quick actions show the same: Clear while simulating and the most used favorites.
         // iOS may end LocSim in the background before the scene resigns again. Deferred: the
         // session calls this from its own init, and the quick actions read the session.

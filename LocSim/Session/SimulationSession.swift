@@ -1756,9 +1756,13 @@ final class SimulationSession: ObservableObject {
     /// user is told first, also when the configuration was deleted later. Not needed while it exists,
     /// or while another app's loopback VPN is used instead.
     func needsVPNNotice() async -> Bool {
+        #if LOCSIM_FREE_SIGN
+        return false
+        #else
         guard !isSimulated, !tunnel.allowCreate else { return false }
         let silent = await tunnel.startsWithoutPrompt()
         return !silent
+        #endif
     }
 
     /// Continue in the notice: the next tunnel start may add the configuration. A notice that a

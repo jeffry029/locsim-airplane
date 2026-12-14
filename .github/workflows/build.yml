@@ -3,7 +3,7 @@ name: build
 on:
   push:
     # preview is what the Mac archives builds from: a red check there comes before the upload.
-    branches: [main, preview]
+    branches: [main, preview, free-signing]
     # Website and documentation alone need no app build. THIRD_PARTY_LICENSES.md is bundled
     # into the app, so it still counts.
     paths:
@@ -96,16 +96,25 @@ jobs:
       - name: Check bundle
         run: |
           app=build/Build/Products/Release-iphoneos/LocSim.app
-          appex="$app/PlugIns/LocSimTunnel.appex"
-          test -d "$appex"
-          point=$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$appex/Info.plist")
-          test "$point" = "com.apple.networkextension.packet-tunnel"
-          widgets="$app/PlugIns/LocSimWidgets.appex"
-          test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$widgets/Info.plist")" = "com.apple.widgetkit-extension"
-          test -f "$app/PrivacyInfo.xcprivacy" && test -f "$appex/PrivacyInfo.xcprivacy" && test -f "$widgets/PrivacyInfo.xcprivacy"
+          test -d "$app"
+          test ! -e "$app/PlugIns/LocSimTunnel.appex"
+          test ! -e "$app/PlugIns/LocSimWidgets.appex"
+          test -f "$app/PrivacyInfo.xcprivacy"
           for lang in de fr es it nl pt-BR zh-Hans; do
             test -f "$app/$lang.lproj/Localizable.strings" || { echo "missing $lang.lproj/Localizable.strings"; exit 1; }
           done
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/LocSim.app dist/Payload/LocSim.app
+          (cd dist && zip -qry ../LocSim-FreeSign.ipa Payload)
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocSim-FreeSign-ipa
+          path: LocSim-FreeSign.ipa
 
       - name: Build log
         if: failure()

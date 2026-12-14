@@ -26,7 +26,13 @@ enum FavoriteSync {
     private static let deletedLimit = 200
     private static var store: NSUbiquitousKeyValueStore { .default }
 
-    static var isOn: Bool { UserDefaults.standard.bool(forKey: SettingsKey.iCloudFavorites) && !Demo.isOn }
+    static var isOn: Bool {
+        #if LOCSIM_FREE_SIGN
+        false
+        #else
+        UserDefaults.standard.bool(forKey: SettingsKey.iCloudFavorites) && !Demo.isOn
+        #endif
+    }
 
     /// Set once this device has merged with the list from iCloud; from then on changes replace.
     private static var joined: Bool {
@@ -67,9 +73,11 @@ enum FavoriteSync {
 
     /// Turned off: this device keeps its copy, iCloud keeps the list for the other devices.
     static func turnedOff() {
+        #if !LOCSIM_FREE_SIGN
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
         reset()
+        #endif
     }
 
     private static func reset() {

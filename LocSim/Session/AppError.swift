@@ -94,8 +94,17 @@ struct AppError: Error, Equatable {
         case .pairingRefused:
             return rejectedEntry
         case .localTunnel:
+            #if LOCSIM_FREE_SIGN
+            let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+            return ("LS-205",
+                    zh ? "未检测到外部回环 VPN" : "Loopback VPN not connected",
+                    zh
+                        ? "当前为免费自签版，不含内置隧道。请先打开并连接外部回环 VPN（如 StosVPN），然后再重试。"
+                        : "This free-signing build has no built-in tunnel. Connect an external loopback VPN (such as StosVPN) first, then try again.")
+            #else
             return ("LS-205", String(localized: "Local connection not started"),
                     String(localized: "LocSim could not start its connection to this iPhone. Allow the VPN configuration when iOS asks and try again."))
+            #endif
         case .otherVPN:
             return (otherVPNCode, String(localized: "Another VPN is selected"),
                     String(localized: "LocSim's local connection replaces it while a location is active. Tap Set Location on the map, then Continue, and select your VPN again in Settings afterwards."))

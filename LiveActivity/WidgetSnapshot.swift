@@ -32,18 +32,28 @@ struct WidgetSnapshot: Codable, Equatable {
 
     /// The app has written a snapshot and it can be read now.
     static var isReadable: Bool {
+        #if LOCSIM_FREE_SIGN
+        false
+        #else
         UserDefaults(suiteName: group)?.data(forKey: key) != nil
+        #endif
     }
 
     static func load() -> WidgetSnapshot {
+        #if LOCSIM_FREE_SIGN
+        return .empty
+        #else
         guard let data = UserDefaults(suiteName: group)?.data(forKey: key),
               let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data) else { return .empty }
         return snapshot
+        #endif
     }
 
     func save() {
+        #if !LOCSIM_FREE_SIGN
         guard let data = try? JSONEncoder().encode(self) else { return }
         UserDefaults(suiteName: Self.group)?.set(data, forKey: Self.key)
+        #endif
     }
 
     /// Opens LocSim and sets that favorite.

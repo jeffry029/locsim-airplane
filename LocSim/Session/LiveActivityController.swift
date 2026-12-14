@@ -1,4 +1,6 @@
+#if !LOCSIM_FREE_SIGN
 import ActivityKit
+#endif
 import CoreLocation
 import Foundation
 import UIKit
@@ -8,6 +10,37 @@ import UIKit
 /// ended with Clear or a failed Set.
 @MainActor
 final class LiveActivityController {
+    #if LOCSIM_FREE_SIGN
+    init(freshFor _: TimeInterval) {
+        _ = NotificationCenter.default.addObserver(
+            forName: UIApplication.willTerminateNotification, object: nil, queue: nil
+        ) { _ in
+            MainActor.assumeIsolated {
+                WidgetSync.clearActive()
+                FavoriteUsage.end()
+                QuickActions.refresh(assumingIdle: true)
+            }
+        }
+    }
+
+    #if DEBUG
+    func showDemo(
+        name _: String, coordinate _: String, startedAt _: Date,
+        route _: SimulationActivityAttributes.ContentState.Route? = nil
+    ) async {}
+    #endif
+
+    func show(
+        name _: String, at _: CLLocationCoordinate2D, connecting _: Bool, reconnecting _: Bool, set _: Int,
+        startedAt _: Date, route _: SimulationActivityAttributes.ContentState.Route? = nil
+    ) {}
+
+    func resetDismissal() {}
+    func markStale(after _: TimeInterval) {}
+    func keepFresh() {}
+    func end() {}
+    func waitForEnd() async {}
+    #else
     private var activity: Activity<SimulationActivityAttributes>?
     private var shown: SimulationActivityAttributes.ContentState?
     private var shownSet = 0
@@ -201,4 +234,5 @@ final class LiveActivityController {
     func waitForEnd() async {
         await ending?.value
     }
+    #endif
 }

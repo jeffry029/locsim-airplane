@@ -24,9 +24,11 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.autoApply) private var autoApply = false
     @AppStorage(SettingsKey.haptics) private var haptics = true
     @AppStorage(SettingsKey.recentsEnabled) private var recentsEnabled = true
+    #if !LOCSIM_FREE_SIGN
     @AppStorage(SettingsKey.liveActivity) private var liveActivity = true
     @AppStorage(SettingsKey.iCloudFavorites) private var iCloudFavorites = false
     @ObservedObject private var favorites = FavoriteList.shared
+    #endif
 
     @State private var importing = false
     @State private var pairOnDevice = false
@@ -90,7 +92,9 @@ struct SettingsView: View {
                 if showsChinaSection {
                     chinaSection
                 }
+                #if !LOCSIM_FREE_SIGN
                 favoritesSection
+                #endif
                 connectionSection
                 ddiSection
                 Section {
@@ -318,10 +322,12 @@ struct SettingsView: View {
             })) {
                 item("Recent Locations", "clock.fill", .gray, value: recentsEnabled ? "\(recents.items.count)" : nil)
             }
+            #if !LOCSIM_FREE_SIGN
             Toggle(isOn: $liveActivity) {
                 item("Live Activity", "platter.filled.bottom.iphone", .blue)
             }
             .onChange(of: liveActivity) { _, on in session.liveActivityChanged(reshow: on) }
+            #endif
         } header: {
             Text("Map")
         } footer: {
@@ -342,6 +348,7 @@ struct SettingsView: View {
         }
     }
 
+    #if !LOCSIM_FREE_SIGN
     private var favoritesSection: some View {
         Section {
             Toggle(isOn: $iCloudFavorites) {
@@ -363,6 +370,7 @@ struct SettingsView: View {
             Text("Favorites")
         }
     }
+    #endif
 
     private var connectionSection: some View {
         Section {
