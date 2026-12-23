@@ -31,6 +31,8 @@ if [ ! -d "Frameworks/IDevice.xcframework" ]; then
   mv "$TMP_DIR/idevice/swift/IDevice.xcframework" Frameworks/
 fi
 
+tools/build-wgloopback.sh
+
 echo "Generating Xcode project..."
 xcodegen generate
 

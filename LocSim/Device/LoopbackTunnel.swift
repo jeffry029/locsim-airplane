@@ -19,7 +19,7 @@ final class LoopbackTunnel {
 
     /// Counts starts, so a stop requested before one of them can step aside.
     private(set) var startCount = 0
-    /// Always true once started in free-signing mode, because an external loopback VPN is used.
+    /// Always true once started in free-signing mode: the VPN belongs to the WireGuard app.
     private(set) var usingOtherVPN = false
 
     func start() async throws {
@@ -29,13 +29,29 @@ final class LoopbackTunnel {
             allowTakeover = false
             allowCreate = false
         }
-        if await otherVPNCarriesPeer() {
-            if !usingOtherVPN { log?("using the loopback VPN of another app") }
-            usingOtherVPN = true
-            return
-        }
         usingOtherVPN = false
-        throw DeviceError(.localTunnel, "External loopback VPN (e.g. StosVPN) is not connected")
+        Diagnostics.echo("route to peer from \(RouteProbe.localAddress(toward: TunnelAddress.peer) ?? "none"), "
+            + RouteProbe.interfaceAddresses().filter(\.isUp).map { "\($0.name)=\($0.address)" }.joined(separator: " "))
+        guard await otherVPNCarriesPeer() else {
+            throw DeviceError(.localTunnel, "No VPN routes \(TunnelAddress.peer): WireGuard is not connected")
+        }
+        // Always a new run: iOS may have closed the socket of the last one while LocSim was suspended.
+        try WireGuardLoopback.start()
+        let token = startCount
+        let deadline = ContinuousClock.now + .seconds(4)
+        while !WireGuardLoopback.isConnected, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+            // Stopped or started again in the meantime.
+            guard wanted, startCount == token else { throw CancellationError() }
+        }
+        if WireGuardLoopback.isConnected {
+            log?("WireGuard connected")
+        } else {
+            // StosVPN and the like use the same addresses and send the packets back themselves.
+            WireGuardLoopback.stop()
+            log?("no WireGuard handshake; using the VPN as it is")
+        }
+        usingOtherVPN = true
     }
 
     func stopLeftover(since token: Int) async {
@@ -44,8 +60,11 @@ final class LoopbackTunnel {
     }
 
     func stop() async {
+        Diagnostics.echo("stop: handshake \(WireGuardLoopback.isConnected), \(WireGuardLoopback.packets) packets")
         wanted = false
         usingOtherVPN = false
+        if WireGuardLoopback.isConnected { log?("WireGuard peer stopped, \(WireGuardLoopback.packets) packets") }
+        WireGuardLoopback.stop()
     }
 
     func beat(force: Bool = false) {}

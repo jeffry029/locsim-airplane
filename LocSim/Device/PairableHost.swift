@@ -89,6 +89,7 @@ final class PairableHost: @unchecked Sendable {
             throw ended()
         }
         try Self.check(result, "pair")
+        Self.waitForPeer(client)
         guard let file else { throw DeviceError(.other, "pair: no pairing file") }
         var bytes: UnsafeMutablePointer<UInt8>?
         var length: UInt = 0
@@ -259,6 +260,25 @@ final class PairableHost: @unchecked Sendable {
             }
         }
         throw ended()
+    }
+
+    /// idevice returns as soon as it wrote its last message, the one with the keys the device stores.
+    /// That message still has to pass the relay: closing now can drop it, and the device would refuse
+    /// the new file (LS-203). So this side stays open until the device closes, at most `seconds`.
+    static func waitForPeer(_ fd: Int32, seconds: TimeInterval = 3) {
+        let deadline = Date().addingTimeInterval(seconds)
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let left = deadline.timeIntervalSinceNow
+            guard left > 0 else { return }
+            var entry = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            let ready = poll(&entry, 1, Int32(left * 1000) + 1)
+            if ready < 0, errno == EINTR { continue }
+            guard ready > 0 else { return }
+            let count = read(fd, &buffer, buffer.count)
+            if count < 0, errno == EINTR || errno == EAGAIN { continue }
+            guard count > 0 else { return }
+        }
     }
 
     private static func check(_ err: UnsafeMutablePointer<IdeviceFfiError>?, _ step: String) throws {

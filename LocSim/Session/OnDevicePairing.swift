@@ -171,9 +171,9 @@ private final class BackgroundHold {
     private var ticker: Task<Void, Never>?
     private(set) var kind = "none"
 
-    // Info.plist permits "com.rockykln.locsim.pairing.*"; each run registers its own identifier,
+    // Info.plist permits "<bundle ID>.pairing.*", iOS wants the bundle ID in front; each run registers its own identifier,
     // as iOS does not match one handler to all of them.
-    private static let prefix = "com.rockykln.locsim.pairing."
+    private static let prefix = (Bundle.main.bundleIdentifier ?? "") + ".pairing."
 
     init(title: String, subtitle: String, onExpire: @escaping () -> Void) {
         self.title = title

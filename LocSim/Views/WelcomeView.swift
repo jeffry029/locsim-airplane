@@ -42,6 +42,7 @@ struct WelcomeView: View {
                         Text("On This iPhone")
                     }
                 }
+                WireGuardSection()
                 Section {
                     StepRow(number: 1, title: "Enable Developer Mode",
                             text: "Settings > Privacy & Security > Developer Mode. If the switch is missing, the setup guide shows how to make it appear.")

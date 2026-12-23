@@ -38,9 +38,14 @@ targets:
     dependencies:
       - framework: Frameworks/IDevice.xcframework
         embed: false
+      # Built by tools/build-wgloopback.sh from Packages/WGLoopback.
+      - framework: Frameworks/libwgloopback.a
+        embed: false
       - package: LocSimCore
     settings:
       base:
+        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/Frameworks
+        SWIFT_OBJC_BRIDGING_HEADER: LocSim/Device/LocSim-Bridging-Header.h
         PRODUCT_BUNDLE_IDENTIFIER: $(LOCSIM_BUNDLE_ID)
         PRODUCT_NAME: LocSim
         # Code shared with the widget extension that only runs in the app.

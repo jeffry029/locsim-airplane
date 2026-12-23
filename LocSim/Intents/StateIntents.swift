@@ -2,6 +2,8 @@ import AppIntents
 import Contacts
 import CoreLocation
 import Foundation
+// CLPlacemark(location:name:postalAddress:) comes from Intents; WidgetKit is not imported in this edition.
+import Intents
 
 // Read-only actions for automations that check what LocSim does. They run in the background:
 // a location only lasts as long as LocSim runs, so a fresh launch means nothing is simulated.

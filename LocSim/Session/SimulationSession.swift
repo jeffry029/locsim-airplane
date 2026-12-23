@@ -1909,6 +1909,7 @@ final class SimulationSession: ObservableObject {
 
     private func write(_ line: String) {
         log.add("\(Self.timeFormat.string(from: Date())) \(line)", limit: Timing.logLines)
+        Diagnostics.echo(line)
     }
 }
 

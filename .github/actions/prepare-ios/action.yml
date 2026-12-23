@@ -56,6 +56,10 @@ runs:
       mkdir -p Frameworks
       mv idevice/swift/IDevice.xcframework Frameworks/
 
+  - name: Build the WireGuard peer
+    shell: bash
+    run: tools/build-wgloopback.sh
+
   - name: Generate project
     env:
       XCODEGEN_VERSION: "2.46.0"

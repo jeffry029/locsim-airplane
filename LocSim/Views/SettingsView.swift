@@ -87,6 +87,7 @@ struct SettingsView: View {
                 }
                 statusSection
                 pairingSection
+                WireGuardSection()
                 mapSection
                 // Only where it matters: on an iPhone whose map is offset, or once chosen.
                 if showsChinaSection {

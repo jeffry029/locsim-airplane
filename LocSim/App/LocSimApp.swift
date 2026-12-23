@@ -31,7 +31,10 @@ struct LocSimApp: App {
             case .active:
                 WhatsNew.noteForeground()
                 Survey.removeLeftovers()
-                Task { await session.becameActive() }
+                Task {
+                    await session.becameActive()
+                    if Diagnostics.isOn { await session.checkPairing() }
+                }
             case .background:
                 WhatsNew.noteBackground()
                 Task { await session.enteredBackground() }
