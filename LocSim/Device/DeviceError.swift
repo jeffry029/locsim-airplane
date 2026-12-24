@@ -15,6 +15,8 @@ struct DeviceError: LocalizedError {
         case vpnNotice
         case localNetwork
         case tunnel
+        /// Cellular is the only network: iOS refuses new connections to the pairing service.
+        case cellularOnly
         case notConnected
         case ddiQuery
         /// iOS refuses the Developer Disk Image while Developer Mode is off.

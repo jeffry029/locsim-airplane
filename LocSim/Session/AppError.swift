@@ -18,6 +18,7 @@ struct AppError: Error, Equatable {
     static let connectionFailedCode = "LS-206"
     static let vpnNoticeCode = "LS-209"
     static let notConnectedCode = "LS-204"
+    static let cellularOnlyCode = "LS-210"
     /// Errors that ask the user something; the answer (Continue, Download) sets the location.
     static let questionCodes = [otherVPNCode, ddiConsentCode, vpnNoticeCode]
 
@@ -116,6 +117,9 @@ struct AppError: Error, Equatable {
                     String(localized: "LocSim adds a VPN configuration to reach this iPhone, and iOS asks to allow it. iOS may also ask for location access, so the simulated location holds while LocSim is in the background. If another VPN is selected, iOS turns it off; select it again in Settings afterwards."))
         case .tunnel:
             return tunnelEntry(error, detail: detail)
+        case .cellularOnly:
+            return (cellularOnlyCode, String(localized: "Turn on Airplane Mode"),
+                    String(localized: "iOS does not allow this connection on cellular alone. Turn on Airplane Mode in Control Center and stay in LocSim: it connects on its own, and then you can turn Airplane Mode off again. Joining a Wi-Fi network works too."))
         case .notConnected:
             return (notConnectedCode, String(localized: "Connection lost"),
                     String(localized: "The connection to the device closed. Check Wi-Fi. LocSim reconnects on its own while a location is active."))

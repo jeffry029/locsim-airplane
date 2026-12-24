@@ -95,6 +95,11 @@ struct MapScreen: View {
     @State private var locateTask: Task<Void, Never>?
     // Camera changes before this come from fly(to:), not from the user.
     @State private var flyingUntil = Date.distantPast
+    @State private var flyingTo: CLLocationCoordinate2D?
+    // Where the camera's center is on the screen. Outside a route the pin stands there and the map
+    // moves under it.
+    @State private var pinPoint: CGPoint?
+    @State private var movedByUser = false
     // The pin as it was when Set was tapped here; that result needs no camera follow.
     @State private var setFromApp: CLLocationCoordinate2D?
     // Annotations added before the map has settled stay invisible until the next redraw.
@@ -143,12 +148,19 @@ struct MapScreen: View {
                 askForNotificationsIfFree()
                 showDemo()
             }
+            // The pin and the map's center are the same place, whoever sets the pin.
+            .onChange(of: [session.target.latitude, session.target.longitude]) { _, _ in centerPin() }
+            .task(id: PinKey(latitude: session.target.latitude, longitude: session.target.longitude,
+                             unnamed: session.targetName == nil)) { await session.namePin() }
             // Here, not on the map: a route often ends in the background, when the map is taken out.
             .onChange(of: route.isActive) { _, active in
                 guard !active else { return }
                 routeTitleFocused = false
                 // After the other changes of this update: an arrival out of view flies there, north up already.
-                Task { @MainActor in turnNorthAfterRoute() }
+                Task { @MainActor in
+                    turnNorthAfterRoute()
+                    centerPin()
+                }
             }
     }
 
@@ -357,7 +369,8 @@ struct MapScreen: View {
                 MapCompass(scope: mapScope)
                     .frame(width: Metrics.control)
             }
-            pinButton
+            // Elsewhere the pin is always in the middle of the map.
+            if route.isActive { pinButton }
             locateButton
         }
     }
@@ -650,7 +663,8 @@ struct MapScreen: View {
                 if showsUserLocation, session.active == nil, scenePhase == .active, !markersHidden {
                     UserAnnotation()
                 }
-                if mapReady {
+                // On a route the pin is the destination and the map moves freely.
+                if mapReady, route.isActive {
                     Annotation(
                         session.targetName ?? String(localized: "Dropped pin"),
                         coordinate: session.target, anchor: MapPin.anchor
@@ -678,7 +692,7 @@ struct MapScreen: View {
                             .accessibilityLabel("Active location")
                     }
                     .annotationTitles(.hidden)
-                } else if mapReady, let active = route.shownPosition ?? session.active, !activeIsAtPin {
+                } else if mapReady, let active = route.shownPosition ?? session.active, !route.isActive || !activeIsAtPin {
                     Annotation(String(localized: "Active"), coordinate: active) {
                         ActiveDot()
                             .opacity(markersHidden ? 0 : 1)
@@ -702,8 +716,10 @@ struct MapScreen: View {
             // Sideways the panel sits at the right; the camera centers left of it. Fixed values, as above.
             .safeAreaPadding(.trailing, phoneLandscape ? Metrics.landscapePanelWidth + Metrics.margin : 16)
             // The user moved the map, so a late location fix must not pull it back.
-            .onMapCameraChange(frequency: .continuous) { _ in
+            .onMapCameraChange(frequency: .continuous) { context in
+                pinPoint = proxy.convert(context.camera.centerCoordinate, to: .global)
                 if Date() >= flyingUntil { locateTask?.cancel() }
+                if camera.positionedByUser, !movedByUser { movedByUser = true }
             }
             .onMapCameraChange(frequency: .onEnd) { context in
                 cameraDistance = context.camera.distance
@@ -713,6 +729,9 @@ struct MapScreen: View {
                 mapCenter = context.camera.centerCoordinate
                 visibleRegion = context.region
                 mapReady = true
+                pinPoint = proxy.convert(context.camera.centerCoordinate, to: .global)
+                movedByUser = false
+                if camera.positionedByUser, !route.isActive { userMoved(to: context.camera, proxy: proxy) }
             }
             // In case the camera reports no change after the first layout.
             .task {
@@ -734,6 +753,7 @@ struct MapScreen: View {
                 if follow, let position = route.shownPosition ?? session.active { followCamera(to: position) }
             }
             .onLongPress { dropPin(at: $0, proxy: proxy) }
+            .overlay { centerPinView }
             .sensoryFeedback(trigger: droppedPins) { _, _ in haptics ? .impact : nil }
             // Long press has no VoiceOver equivalent.
             .accessibilityAction(named: "Drop Pin at Map Center") { dropPinAtCenter() }
@@ -745,6 +765,56 @@ struct MapScreen: View {
         guard let active = route.shownPosition ?? session.active else { return false }
         return abs(active.latitude - session.target.latitude) < 1e-7
             && abs(active.longitude - session.target.longitude) < 1e-7
+    }
+
+    private struct PinKey: Equatable {
+        let latitude: Double
+        let longitude: Double
+        let unnamed: Bool
+    }
+
+    /// The pin outside a route: drawn over the map, so it stays put while the map moves.
+    private var centerPinView: some View {
+        GeometryReader { geometry in
+            if mapReady, !route.isActive, !markersHidden, let pinPoint {
+                let frame = geometry.frame(in: .global)
+                MapPin()
+                    .offset(y: movedByUser ? -8 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: movedByUser)
+                    // The tip, not the middle of the drawing, marks the place.
+                    .position(x: pinPoint.x - frame.minX,
+                              y: pinPoint.y - frame.minY - MapPin.height * (MapPin.anchor.y - 0.5))
+                    .accessibilityElement()
+                    .accessibilityLabel(session.targetName ?? String(localized: "Dropped pin"))
+                    .accessibilityValue(CoordinateParser.spoken(session.target))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// The user moved the map under the pin: the center is the new place. A zoom that hardly moves
+    /// the center keeps the place and its name.
+    private func userMoved(to new: MapCamera, proxy: MapProxy) {
+        flyingTo = nil
+        var center = new.centerCoordinate
+        if let old = proxy.convert(session.target, to: .global), let pinPoint,
+           hypot(old.x - pinPoint.x, old.y - pinPoint.y) < 6 {
+            center = session.target
+        } else {
+            cancelSearch()
+            session.target = center
+            session.targetName = session.knownName(for: center)
+        }
+        mapCenter = center
+        // Held by the app again: a panel that changes its height must not shift the center.
+        camera = .camera(MapCamera(centerCoordinate: center, distance: new.distance, heading: new.heading, pitch: new.pitch))
+    }
+
+    /// Brings the map to the pin after something other than moving the map has set it.
+    private func centerPin() {
+        guard !route.isActive, !same(session.target, mapCenter), !same(session.target, flyingTo) else { return }
+        // Near places keep the zoom the user chose.
+        fly(to: session.target, distance: isVisible(session.target) ? cameraDistance : zoom)
     }
 
     private func dropPinAtCenter() {
@@ -1224,7 +1294,7 @@ struct MapScreen: View {
             }
             // After a Clear that did not finish, the device may still be at the simulated place.
             if let active = session.active ?? session.unclearedPlace?.coordinate {
-                fly(to: active)
+                flyWithPin(to: active)
             } else {
                 showsUserLocation = true
                 locateTask = Task { await flyToRealLocation() }
@@ -1313,8 +1383,9 @@ struct MapScreen: View {
         return y > topBarBottom && y < min(panelTop, mapBottom)
     }
 
-    private func fly(to coordinate: CLLocationCoordinate2D, duration: Double = 1.0) {
-        let target = MapCameraPosition.camera(MapCamera(centerCoordinate: coordinate, distance: zoom))
+    private func fly(to coordinate: CLLocationCoordinate2D, duration: Double = 1.0, distance: Double? = nil) {
+        let target = MapCameraPosition.camera(MapCamera(centerCoordinate: coordinate, distance: distance ?? zoom))
+        flyingTo = coordinate
         flyingUntil = Date().addingTimeInterval(reduceMotion ? 0.3 : duration + 0.3)
         if reduceMotion {
             camera = target
@@ -1352,6 +1423,11 @@ struct MapScreen: View {
             if !wasAsked { locationOff = true }
             return
         }
+        // The position the blue dot shows is there right away; on a standing iPhone a new one can take long.
+        if let known = manager.location, known.sourceInformation?.isSimulatedBySoftware != true {
+            session.pinToReal(known.coordinate)
+            return
+        }
         let requested = Date().addingTimeInterval(-1)
         let fix = Task { () -> CLLocationCoordinate2D? in
             do {
@@ -1374,14 +1450,18 @@ struct MapScreen: View {
         }
         timeout.cancel()
         guard !Task.isCancelled else { return }
-        if let coordinate {
+        // Without a new fix the last one is better than nothing.
+        if let coordinate = coordinate ?? manager.location?.coordinate {
             // A fix is a GPS position; on an offset map in mainland China the dot is drawn shifted.
-            fly(to: MapOffset.map(fromGPS: coordinate))
-        } else if reduceMotion {
-            camera = .userLocation(fallback: camera)
-        } else {
-            withAnimation { camera = .userLocation(fallback: camera) }
+            flyWithPin(to: MapOffset.map(fromGPS: coordinate))
         }
+    }
+
+    private func flyWithPin(to coordinate: CLLocationCoordinate2D) {
+        fly(to: coordinate)
+        guard !same(session.target, coordinate) else { return }
+        session.target = coordinate
+        session.targetName = session.knownName(for: coordinate)
     }
 
     private var bottomPanel: some View {
@@ -1665,6 +1745,11 @@ struct MapScreen: View {
                 mapSuspended = true
             }
         } else if phase == .active, mapSuspended {
+            // Once the user moved the map, the position holds no camera any more, and a new map would
+            // start with the whole world.
+            if camera.camera == nil, let mapCenter {
+                camera = .camera(MapCamera(centerCoordinate: mapCenter, distance: cameraDistance, heading: cameraHeading))
+            }
             mapSuspended = false
         }
     }
@@ -1705,6 +1790,9 @@ struct MapScreen: View {
         if session.isClearing { return session.statusTitle }
         var parts: [String] = []
         switch session.state {
+        case .idle where session.waitsForRealLocation:
+            parts.append(String(localized: "Waiting for the real location"))
+            if !session.hasWifi { parts.append(String(localized: "Turn on Wi-Fi")) }
         case .idle: parts.append(session.statusTitle)
         case .connecting:
             if let step = session.connectStep {
@@ -1715,6 +1803,8 @@ struct MapScreen: View {
             } else {
                 parts.append(session.statusTitle)
             }
+        case .active where session.canEndAirplaneMode:
+            return [session.statusTitle, String(localized: "You can turn off Airplane Mode")].joined(separator: "  ·  ")
         case .active:
             parts.append(session.statusTitle)
             // The pin shows the active location unless it was moved since. On a route: where the

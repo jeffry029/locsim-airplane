@@ -285,7 +285,7 @@ struct PairingCheckResult: View {
             return String(localized: "The pairing file works with this device.")
         case .rejected(let error):
             return error.messageWithCode
-        case .unreachable(let error) where [AppError.otherVPNCode, "LS-202", "LS-205", "LS-208", AppError.vpnNoticeCode]
+        case .unreachable(let error) where [AppError.otherVPNCode, "LS-202", "LS-205", "LS-208", AppError.vpnNoticeCode, AppError.cellularOnlyCode]
             .contains(error.code):
             // These have one clear fix, which the general text below would not name. With the
             // title: "LocSim's local connection replaces it" needs "Another VPN is selected".

@@ -38,7 +38,7 @@ computer.
 
 **Setting a location**
 
-- Long-press the map, search for a place or enter coordinates
+- Move the map under the pin, long-press it, search for a place or enter coordinates
   (`48.8566, 2.3522`, `48,8566 2,3522`, `48°51'23.8"N 2°21'07.9"E`)
 - Paste coordinates, or links from Apple Maps, Google Maps, Waze and OpenStreetMap and
   `geo:` URIs; Google's short links (`maps.app.goo.gl`) have to be opened in a browser first
@@ -120,7 +120,8 @@ computer.
 
 - iPhone on iOS 17.4 or later with Developer Mode on
 - iPad: runs as an iPhone app; not tested extensively
-- Wi-Fi only while the connection is established (any network; internet only when
+- Wi-Fi or Airplane Mode only while the connection is established: iOS refuses it on cellular
+  alone (any network; internet only when
   the Developer Disk Image has to be installed). Once connected, locations can be changed
   on cellular.
 - A Mac, Windows or Linux computer once, for Developer Mode and the pairing file
@@ -148,19 +149,24 @@ app over USB and deletes it from the computer.
 
 ## Usage
 
-1. Join any Wi-Fi network.
+1. Join any Wi-Fi network. Without one, LocSim asks for Airplane Mode in step 3.
 2. Open LocSim, allow the VPN configuration when iOS asks (once) and allow Local
    Network access, which is needed to find the pairing port. Location access is
    optional and only used for *Keep Location in Background*, for noticing when iOS resets
    the simulated location, for showing your real position and, in mainland China, for
    finding out whether the map is offset.
-3. Long-press the map, search for a place or enter coordinates, then
+3. Move the map under the pin, long-press it, search for a place or enter coordinates, then
    *Set Location*.
 4. *Clear* restores the real location and closes the connection.
 
-Wi-Fi is only needed for step 3 the first time, when the connection is built.
-While it stays open, new locations can be set without Wi-Fi. After *Clear* or
-closing the app, the next connection needs Wi-Fi again.
+Step 3 needs Wi-Fi or Airplane Mode only when the connection is built. On cellular alone LocSim
+asks for Airplane Mode (LS-210), connects by itself once it is on, and says when it can be turned
+off again. While the connection stays open, new locations can be set on cellular. After *Clear* or
+closing the app, the next connection needs one of the two again. When the Developer Disk Image has
+to be installed, e.g. after a restart, Airplane Mode is not enough, as that needs the internet.
+
+After *Clear*, iOS may go on reporting an old position until it finds a new one, which is faster
+with Wi-Fi on. LocSim therefore sends the real position from before the simulation last.
 
 After a restart or an iOS update, nothing has to be set up again. A new pairing file is
 needed after clearing trusted computers or Reset Location & Privacy; after erasing the
@@ -218,13 +224,16 @@ model, iOS version, language and a random number made only for the survey (delet
 iPhone once sent), sent only on *Send* and deleted within 90 days. With Apple's DeviceCheck, the server checks
 that the answers come from a real iPhone, and Apple keeps one bit per iPhone to note that it has sent. Location fixes are only
 compared with the simulated location and, in mainland China, with where the map shows the
-iPhone, and never stored; of that comparison LocSim keeps only whether the map is offset.
+iPhone, and never stored; of that comparison LocSim keeps only whether the map is offset. The
+last real position is kept in memory while LocSim runs, to put the pin there and to send it to
+this iPhone's own location service on *Clear*.
 For the widgets, the app writes the simulated place and the favorites (name and
 coordinate) into its App Group container on the device, so a widget can list the most
 used ones or the ones chosen for it. How often each favorite was used is counted on the
 device only. Only with iCloud Sync turned on are the favorites also kept in the user's
 iCloud, for their other devices; LocSim runs no server for them. Notifications are made on the
-device. LocSim only talks to Apple Maps for map tiles, search and routes on roads, to
+device. LocSim only talks to Apple Maps for map tiles, search, the name of the place under the pin
+and routes on roads, to
 GitHub when the Developer Disk Image has to be downloaded, to Apple's signing server
 when it is installed, and, when the survey is sent, to `locsim.rockykln.com/api/survey`.
 Only if the iPhone's pairing service does not answer on its usual port does it look for it

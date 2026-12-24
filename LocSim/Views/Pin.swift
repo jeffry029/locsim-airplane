@@ -47,6 +47,7 @@ struct MapPin: View {
     }
 
     /// Where the tip sits, for `Annotation(anchor:)`.
+    static let height: CGFloat = 46
     static let anchor = UnitPoint(x: 0.5, y: 44.0 / 46.0)
 }
 

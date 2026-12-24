@@ -36,6 +36,8 @@ final class MapOffsetProbe: NSObject, ObservableObject, CLLocationManagerDelegat
     static let duration: TimeInterval = 20
     /// A fix from before this point in a run may still be the place before a Set.
     static let settle: TimeInterval = 3
+    /// The map gets its own fixes, on a standing iPhone up to about 2 s apart from these.
+    static let sameMoment: TimeInterval = 3
 
     private override init() {
         super.init()
@@ -86,8 +88,8 @@ final class MapOffsetProbe: NSObject, ObservableObject, CLLocationManagerDelegat
         guard isRunning, now.timeIntervalSince(startedAt) < Self.duration else { return stop() }
         guard let fix, now.timeIntervalSince(fix.timestamp) < 5,
               let shown = mapView?.userLocation.location else { return }
-        // The same moment: a moving iPhone would otherwise look offset.
-        guard abs(shown.timestamp.timeIntervalSince(fix.timestamp)) <= 1, fix.timestamp != comparedFix else { return }
+        // About the same moment. A moving iPhone matches neither position then, which counts as unclear.
+        guard abs(shown.timestamp.timeIntervalSince(fix.timestamp)) <= Self.sameMoment, fix.timestamp != comparedFix else { return }
         guard let found = MapOffsetCheck.compare(fix: GeoPoint(fix.coordinate), map: GeoPoint(shown.coordinate)) else {
             // Outside mainland China nothing is to be learned, unless a Set is still on its way.
             if fix.timestamp.timeIntervalSince(startedAt) > Self.settle,

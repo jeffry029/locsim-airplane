@@ -55,7 +55,10 @@ final class SimulationSession: ObservableObject {
         }
     }
     @Published private(set) var state: State = .idle {
-        didSet { syncActivity() }
+        didSet {
+            syncActivity()
+            syncAirplaneMode()
+        }
     }
     /// Name of the place that is simulated, kept apart from the pin, which may have moved since.
     private var activeName: String?
@@ -66,6 +69,18 @@ final class SimulationSession: ObservableObject {
     // The Set the Live Activity shows while it connects.
     private var connectingTo: (coordinate: CLLocationCoordinate2D, name: String?, set: Int, since: Date)?
     private let liveActivity = LiveActivityController(freshFor: Timing.freshWhileKeptAlive)
+    /// The location is set and there is no network, so Airplane Mode has done its part.
+    @Published private(set) var canEndAirplaneMode = false
+    /// Cleared, but iOS has no position of its own yet and still reports an old one.
+    @Published private(set) var waitsForRealLocation = false
+    var hasWifi: Bool { network.links.wifi }
+    private let network = NetworkWatch()
+    private let realLocation = RealLocation()
+    // The pin at launch or after a Clear. It goes to the real position as long as it is still there;
+    // a pin the user has set since stays.
+    private var idlePin: CLLocationCoordinate2D?
+    // The place of the Set that failed because cellular was the only network.
+    private var waitingForNetwork: (coordinate: CLLocationCoordinate2D, name: String?)?
     @Published private(set) var port: UInt16?
     @Published private(set) var lastSent: Date?
     // Published only in the foreground: each change redraws views nobody sees in the background.
@@ -232,11 +247,21 @@ final class SimulationSession: ObservableObject {
         keepAlive.onDeniedChange = { [weak self] denied in
             Task { @MainActor in self?.backgroundDenied = denied }
         }
+        network.onChange = { [weak self] old, new in self?.networkChanged(from: old, to: new) }
+        network.start()
+        realLocation.log = { [weak self] in self?.write($0) }
+        if !Demo.isOn { idlePin = target }
+        realLocation.found = { [weak self] in
+            self?.movePinToReal($0)
+        }
+        realLocation.waitingChanged = { [weak self] in self?.waitsForRealLocation = $0 }
         // A location only lasts as long as this process; a widget still showing one is outdated.
         WidgetSync.clearActive()
         MapOffsetProbe.shared.changed = { [weak self] in
             guard let self else { return }
             write("map offset now \(MapOffset.state.mode.rawValue)")
+            // The same position is another place on the map now.
+            if let real = realLocation.last { movePinToReal(real) }
             mapOffsetChanged()
             // Coordinates shown in widgets and the Live Activity may read differently now.
             coordinateFormatChanged()
@@ -244,6 +269,14 @@ final class SimulationSession: ObservableObject {
         keepAlive.onFix = { [weak self] fix in
             let coordinate = fix.coordinate
             let accuracy = fix.horizontalAccuracy
+            if Diagnostics.isOn {
+                Task { @MainActor in
+                    guard let self, let held = self.held else { return }
+                    let place = MapOffset.device(held)
+                    Diagnostics.echo("fix: " + RealLocation.describe(
+                        fix, from: CLLocation(latitude: place.latitude, longitude: place.longitude)))
+                }
+            }
             Task { @MainActor in self?.checkFix(coordinate, accuracy: accuracy) }
         }
         if Demo.isOn {
@@ -521,6 +554,8 @@ final class SimulationSession: ObservableObject {
         }
         busy = true
         applying = true
+        realLocation.stop()
+        idlePin = nil
         TimeZoneWatch.shared.setBegins()
         // A direct Set replaces anything still queued.
         resolve(pending?.request, .notSet)
@@ -652,6 +687,11 @@ final class SimulationSession: ObservableObject {
         }
         clearing = false
         if finished {
+            if pending == nil, clearedPlace != nil {
+                idlePin = target
+                if let real = realLocation.last { movePinToReal(real) }
+            }
+            if pending == nil, let clearedPlace { realLocation.cleared(MapOffset.device(clearedPlace.coordinate)) }
             // Not awaited: the location is already back, and stopping the tunnel can take seconds,
             // which would keep a Control Center or Live Activity button busy. If iOS suspends LocSim
             // first, the extension stops the tunnel by itself once the heartbeat is gone.
@@ -682,10 +722,20 @@ final class SimulationSession: ObservableObject {
         let started = generation
         // After the timeout a newer Set may replace the link; a late answer must not close that one.
         let link = self.link
+        let real = realLocation.last
         return await withCheckedContinuation { continuation in
             let once = ResumeOnce(continuation)
             Task { @MainActor in
                 var cleared = false
+                // iOS keeps the last place it was sent until it finds a position of its own.
+                if let real {
+                    do {
+                        try await link.set(latitude: real.latitude, longitude: real.longitude)
+                        self.write("sent the real position before clearing")
+                    } catch {
+                        self.write("real position not sent: \(error.localizedDescription)")
+                    }
+                }
                 do {
                     try await link.clear()
                     cleared = true
@@ -803,6 +853,63 @@ final class SimulationSession: ObservableObject {
         await resend()
     }
 
+    /// The arrow button while nothing is simulated: the pin goes to the real position at once, as far
+    /// as it is known, and follows it while it becomes more precise.
+    func pinToReal(_ gps: CLLocationCoordinate2D) {
+        let real = MapOffset.map(fromGPS: gps)
+        target = real
+        targetName = knownName(for: real)
+        idlePin = real
+        realLocation.find()
+    }
+
+    /// Names the pin after what the map shows there, unless it was moved or named meanwhile.
+    func namePin() async {
+        guard targetName == nil, !Demo.isOn else { return }
+        let place = target
+        // While the map is still being moved, no request for every stop.
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled else { return }
+        let found = await PlaceName.find(at: place)
+        guard !Task.isCancelled, let found, targetName == nil, target.distance(to: place) < 1 else { return }
+        targetName = found
+    }
+
+    private func movePinToReal(_ gps: CLLocationCoordinate2D) {
+        guard let idlePin, active == nil, state == .idle, !isSimulated, target.distance(to: idlePin) < 1 else { return }
+        let real = MapOffset.map(fromGPS: gps)
+        // Keeps the name while the position only settles.
+        guard real.distance(to: idlePin) >= 5 else { return }
+        target = real
+        targetName = knownName(for: real)
+        self.idlePin = real
+    }
+
+    private func syncAirplaneMode() {
+        let can = state == .active && !isSimulated && network.links.offline
+        if canEndAirplaneMode != can { canEndAirplaneMode = can }
+    }
+
+    /// Goes on with what cellular alone held up, once Airplane Mode or Wi-Fi is on.
+    private func networkChanged(from old: NetworkLinks, to new: NetworkLinks) {
+        write("network: Wi-Fi \(new.wifi ? "on" : "off"), cellular \(new.cellular ? "on" : "off")")
+        syncAirplaneMode()
+        guard NetworkLinks.allowsRetry(from: old, to: new), !isSimulated else { return }
+        Task { [weak self] in
+            // The routes settle a moment after the change is reported.
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !network.links.cellularOnly else { return }
+            if case .failed(let error) = state, error.code == AppError.cellularOnlyCode, let place = waitingForNetwork {
+                write("network changed, connecting again")
+                await apply(place.coordinate, name: place.name)
+            } else if state.isReconnecting {
+                await resend()
+            } else if case .unreachable(let error) = pairingCheck, error.code == AppError.cellularOnlyCode {
+                await checkPairing()
+            }
+        }
+    }
+
     /// Sends right away after returning to the app instead of waiting for the next interval.
     func becameActive() async {
         adoptDroppedPairing()
@@ -815,6 +922,8 @@ final class SimulationSession: ObservableObject {
             returnedFromBackground = false
             WidgetSync.reload()
         }
+        // Known before the first Set, and after a Clear the search goes on.
+        if active == nil, unclearedPlace == nil, !busy, !clearing, !isSimulated { realLocation.find() }
         // The map got no points of a route while in the background.
         route.showCurrent()
         if active != nil {
@@ -1472,6 +1581,10 @@ final class SimulationSession: ObservableObject {
                 return
             }
         }
+        // First: on cellular alone the refusal says nothing about the pairing or Local Network access.
+        if Self.rank(lastError) < 3, network.links.cellularOnly {
+            throw DeviceError(.cellularOnly, "Cellular is the only network; last error: \(lastError.localizedDescription)")
+        }
         if refused, Self.rank(lastError) < 3 {
             throw DeviceError(.localNetwork, "Bonjour search refused; last error: \(lastError.localizedDescription)")
         }
@@ -1903,6 +2016,7 @@ final class SimulationSession: ObservableObject {
     private func fail(_ error: Error, about place: (coordinate: CLLocationCoordinate2D, name: String?)? = nil) {
         let appError = AppError(error)
         ask(appError.code, about: place)
+        waitingForNetwork = appError.code == AppError.cellularOnlyCode ? place : nil
         state = .failed(appError)
         write("\(appError.code) \(appError.detail)")
     }
