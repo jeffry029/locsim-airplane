@@ -1197,6 +1197,11 @@
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
+      "english": "iOS does not allow this connection on cellular alone. Turn on Airplane Mode in Control Center and stay in LocSim: it connects on its own, and then you can turn Airplane Mode off again. Joining a Wi-Fi network works too.",
+      "translation": "O iOS não permite esta conexão só com a rede celular. Ative o Modo Avião na Central de Controle e continue no LocSim: ele se conecta sozinho e depois você pode desativar o Modo Avião. Uma rede Wi-Fi também funciona."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
       "english": "iOS has not provided it. LocSim can download it from GitHub, about 16 MB.",
       "translation": "O iOS não a forneceu. O LocSim pode baixá-la do GitHub, cerca de 16 MB."
     },
@@ -2813,6 +2818,16 @@
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Turn on Airplane Mode",
+      "translation": "Ative o Modo Avião"
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Turn on Wi-Fi",
+      "translation": "Ative o Wi-Fi"
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
       "english": "Undo",
       "comment": "GPX import: removes the favorites just added from the file",
       "translation": "Desfazer"
@@ -2849,6 +2864,11 @@
       "catalog": "LocSim/Localizable.xcstrings",
       "english": "Waiting for Settings. Open Settings > Privacy & Security > Developer Mode and tap LocSim.",
       "translation": "Aguardando Ajustes. Abra Ajustes > Privacidade e Segurança > Modo de Desenvolvedor e toque em LocSim."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Waiting for the real location",
+      "translation": "Aguardando a localização real"
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
@@ -2980,6 +3000,11 @@
       "catalog": "LocSim/Localizable.xcstrings",
       "english": "You can also tap Clear to try again.",
       "translation": "Você também pode tocar em “Redefinir” para tentar novamente."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "You can turn off Airplane Mode",
+      "translation": "Você já pode desativar o Modo Avião"
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",

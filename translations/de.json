@@ -1197,6 +1197,11 @@
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
+      "english": "iOS does not allow this connection on cellular alone. Turn on Airplane Mode in Control Center and stay in LocSim: it connects on its own, and then you can turn Airplane Mode off again. Joining a Wi-Fi network works too.",
+      "translation": "iOS lässt diese Verbindung nur über Mobilfunk nicht zu. Schalte im Kontrollzentrum den Flugmodus ein und bleib in LocSim: Es verbindet sich von selbst, danach kannst du den Flugmodus wieder ausschalten. Ein WLAN funktioniert auch."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
       "english": "iOS has not provided it. LocSim can download it from GitHub, about 16 MB.",
       "translation": "iOS hat es nicht bereitgestellt. LocSim kann es von GitHub laden, etwa 16 MB."
     },
@@ -2813,6 +2818,16 @@
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Turn on Airplane Mode",
+      "translation": "Flugmodus einschalten"
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Turn on Wi-Fi",
+      "translation": "WLAN einschalten"
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
       "english": "Undo",
       "comment": "GPX import: removes the favorites just added from the file",
       "translation": "Widerrufen"
@@ -2849,6 +2864,11 @@
       "catalog": "LocSim/Localizable.xcstrings",
       "english": "Waiting for Settings. Open Settings > Privacy & Security > Developer Mode and tap LocSim.",
       "translation": "Warten auf die Einstellungen. Öffne Einstellungen > Datenschutz & Sicherheit > Entwicklermodus und tippe auf LocSim."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Waiting for the real location",
+      "translation": "Warten auf den echten Standort"
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
@@ -2980,6 +3000,11 @@
       "catalog": "LocSim/Localizable.xcstrings",
       "english": "You can also tap Clear to try again.",
       "translation": "Du kannst es auch mit „Zurücksetzen“ noch einmal versuchen."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "You can turn off Airplane Mode",
+      "translation": "Flugmodus kann wieder aus"
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",

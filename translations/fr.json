@@ -1197,6 +1197,11 @@
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
+      "english": "iOS does not allow this connection on cellular alone. Turn on Airplane Mode in Control Center and stay in LocSim: it connects on its own, and then you can turn Airplane Mode off again. Joining a Wi-Fi network works too.",
+      "translation": "iOS n’autorise pas cette connexion avec le seul réseau cellulaire. Activez le mode Avion dans le centre de contrôle et restez dans LocSim : la connexion se fait toute seule, puis vous pouvez désactiver le mode Avion. Un réseau Wi-Fi convient aussi."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
       "english": "iOS has not provided it. LocSim can download it from GitHub, about 16 MB.",
       "translation": "iOS ne l’a pas fourni. LocSim peut le télécharger depuis GitHub, environ 16 Mo."
     },
@@ -2813,6 +2818,16 @@
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Turn on Airplane Mode",
+      "translation": "Activez le mode Avion"
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Turn on Wi-Fi",
+      "translation": "Activez le Wi-Fi"
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
       "english": "Undo",
       "comment": "GPX import: removes the favorites just added from the file",
       "translation": "Annuler"
@@ -2849,6 +2864,11 @@
       "catalog": "LocSim/Localizable.xcstrings",
       "english": "Waiting for Settings. Open Settings > Privacy & Security > Developer Mode and tap LocSim.",
       "translation": "En attente de Réglages. Ouvrez Réglages > Confidentialité et sécurité > Mode développeur et touchez LocSim."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "Waiting for the real location",
+      "translation": "En attente de la position réelle"
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",
@@ -2980,6 +3000,11 @@
       "catalog": "LocSim/Localizable.xcstrings",
       "english": "You can also tap Clear to try again.",
       "translation": "Vous pouvez aussi toucher « Réinitialiser » pour réessayer."
+    },
+    {
+      "catalog": "LocSim/Localizable.xcstrings",
+      "english": "You can turn off Airplane Mode",
+      "translation": "Vous pouvez désactiver le mode Avion"
     },
     {
       "catalog": "LocSim/Localizable.xcstrings",

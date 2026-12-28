@@ -24,6 +24,9 @@ Config/Commit.xcconfig
 !LocSimWidgets/Info.plist
 *.mobiledevicepairing
 *.mobiledevicepair
+*.conf
+.env
+.env.*
 
 # Tools
 tools/bin/
@@ -51,3 +54,4 @@ design/screenshots/*
 __pycache__/
 
 .build/
+.worktrees/

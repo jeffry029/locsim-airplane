@@ -227,7 +227,8 @@ try {
 
     # LocSim picks the file up from its Documents folder and removes it there.
     # The tool can report errors on stderr with exit code 0, so stderr counts as failure.
-    $AfcResult = & $Bin @UdidArgs afc --documents com.rockykln.locsim upload $Out /Documents/rppairing.plist 2>&1
+    $BundleId = if ($env:LOCSIM_BUNDLE_ID) { $env:LOCSIM_BUNDLE_ID } else { "com.rockykln.locsim.freesign" }
+    $AfcResult = & $Bin @UdidArgs afc --documents $BundleId upload $Out /Documents/rppairing.plist 2>&1
     $AfcCode = $LASTEXITCODE
     $AfcErr = @($AfcResult | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
     if ($AfcCode -eq 0 -and $AfcErr.Count -eq 0) {
